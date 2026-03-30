@@ -293,7 +293,7 @@ class GaussianImage(nn.Module):
         init_scale=4.0,
         init_mode="gradient",
         init_random_ratio=0.3,
-        initial_ratio=0.5,
+        initial_ratio=0.75,
         progressive=True,
         topk=10,
         use_topk_norm=True,
@@ -642,7 +642,7 @@ def train(
     disable_topk_norm=False,
     disable_inverse_scale=False,
     disable_prog_optim=False,
-    initial_ratio=0.5,
+    initial_ratio=0.75,
     add_steps=400,
     add_times=4,
     post_steps=1000,
@@ -846,7 +846,7 @@ def parse_args():
     parser.add_argument("--disable_inverse_scale", action="store_true", help="Optimize scale directly instead of inverse scale")
 
     parser.add_argument("--disable_prog_optim", action="store_true", help="Disable progressive Gaussian insertion")
-    parser.add_argument("--initial_ratio", type=float, default=0.5, help="Initial fraction of Gaussians when progressive optimization is enabled")
+    parser.add_argument("--initial_ratio", type=float, default=0.75, help="Initial fraction of Gaussians when progressive optimization is enabled")
     parser.add_argument("--add_steps", type=int, default=400, help="Steps between Gaussian insertion rounds")
     parser.add_argument("--add_times", type=int, default=4, help="Number of Gaussian insertion rounds")
     parser.add_argument("--post_steps", type=int, default=1000, help="Minimum tail steps after the last insertion round")
