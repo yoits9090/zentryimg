@@ -188,12 +188,18 @@ def load_training_image(image_path, max_dim=None):
     return image, full_tensor, train_image, train_tensor
 
 
+def compute_sampling_prob(weight_map):
+    weight_map = weight_map.detach().cpu().to(dtype=torch.float32)
+    weight_map = weight_map / weight_map.max().clamp_min(1e-8)
+    weights = weight_map.numpy().astype(np.float32)
+    weights = weights + 1e-4
+    weights = weights.reshape(-1)
+    weights = weights / weights.sum()
+    return weights
+
+
 def compute_gradient_prob(image_tensor):
-    grad = compute_edge_map(image_tensor).cpu().numpy().astype(np.float32)
-    grad = grad + 1e-4
-    grad = grad.reshape(-1)
-    grad = grad / grad.sum()
-    return grad
+    return compute_sampling_prob(compute_edge_map(image_tensor))
 
 
 def build_position_grid(height, width):
@@ -283,6 +289,7 @@ class GaussianImage(nn.Module):
         self,
         total_num_gaussians,
         image_tensor,
+        importance_map=None,
         init_scale=4.0,
         init_mode="gradient",
         init_random_ratio=0.3,
@@ -306,9 +313,12 @@ class GaussianImage(nn.Module):
 
         _, self.H, self.W = image_tensor.shape
         self.image_tensor = image_tensor.detach().cpu()
-        self.edge_map = compute_edge_map(self.image_tensor).detach().cpu()
+        if importance_map is None:
+            importance_map = compute_edge_map(self.image_tensor)
+        self.edge_map = importance_map.detach().cpu().to(dtype=torch.float32)
+        self.edge_map = self.edge_map / self.edge_map.max().clamp_min(1e-8)
         self.pixel_positions = build_position_grid(self.H, self.W)
-        self.grad_prob = compute_gradient_prob(self.image_tensor)
+        self.grad_prob = compute_sampling_prob(self.edge_map)
 
         initial_num = self.total_num_gaussians
         if self.progressive:
@@ -471,7 +481,8 @@ class GaussianImage(nn.Module):
             residual = target - rendered
             error_map = torch.abs(residual).mean(dim=0)
             edge_error = torch.abs(compute_edge_map(target) - compute_edge_map(rendered))
-            error_map = error_map + 0.5 * edge_error
+            detail_prior = self.edge_map.to(error_map.device, dtype=error_map.dtype)
+            error_map = error_map + 0.5 * edge_error + 0.2 * detail_prior
 
             smooth_kernel = max(3, int(round(math.sqrt(self.H * self.W) / 128)))
             if smooth_kernel % 2 == 0:
@@ -653,6 +664,13 @@ def train(
     orig_image, full_tensor, train_image, train_tensor = load_training_image(image_path, max_dim=max_dim)
     _, train_h, train_w = train_tensor.shape
     _, full_h, full_w = full_tensor.shape
+    full_edge_map = compute_edge_map(full_tensor)
+    detail_prior = F.adaptive_max_pool2d(
+        full_edge_map.unsqueeze(0).unsqueeze(0),
+        output_size=(train_h, train_w),
+    )[0, 0]
+    detail_prior = torch.maximum(detail_prior, compute_edge_map(train_tensor))
+    detail_prior = detail_prior / detail_prior.max().clamp_min(1e-8)
 
     print(f"Original image: {full_w}x{full_h}")
     if (train_w, train_h) != (full_w, full_h):
@@ -667,6 +685,7 @@ def train(
     model = GaussianImage(
         total_num_gaussians=num_gaussians,
         image_tensor=train_tensor,
+        importance_map=detail_prior,
         init_scale=init_scale,
         init_mode=init_mode,
         init_random_ratio=init_random_ratio,
