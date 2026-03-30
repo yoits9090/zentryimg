@@ -790,12 +790,13 @@ def train(
         final_train = model.render().clamp(0, 1)
     save_image(final_train, os.path.join(output_dir, final_preview_name), quality=preview_quality)
     save_comparison(train_target, final_train, os.path.join(output_dir, comparison_name), quality=preview_quality)
-    save_gaussians(model, os.path.join(output_dir, "gaussians.npz"), quant_bits=quant_bits)
+    gaussians_path = os.path.join(output_dir, "gaussians.npz")
+    save_gaussians(model, gaussians_path, quant_bits=quant_bits)
 
     final_psnr = compute_psnr(final_train, train_target)
     final_ssim = compute_ssim(final_train, train_target).item()
     preview_file_size = os.path.getsize(os.path.join(output_dir, final_preview_name))
-    gs_file_size = os.path.getsize(os.path.join(output_dir, "gaussians.npz"))
+    gs_file_size = os.path.getsize(gaussians_path)
 
     print(f"\n{'=' * 56}")
     print("RESULTS")
@@ -809,9 +810,8 @@ def train(
     print(f"Compression ratio: {orig_file_size / max(gs_file_size, 1):.2f}x")
 
     if (train_w, train_h) != (full_w, full_h):
-        full_target = full_tensor.to(device)
-        with torch.no_grad():
-            full_render = model.render(height=full_h, width=full_w).clamp(0, 1)
+        full_target = full_tensor
+        full_render = load_and_render(gaussians_path, height=full_h, width=full_w, device="cpu").clamp(0, 1)
         save_image(full_render, os.path.join(output_dir, f"final_fullres.{preview_format}"), quality=preview_quality)
         save_comparison(
             full_target,
