@@ -1,0 +1,11 @@
+[project]
+name = "zentryimg-autoresearch"
+version = "0.1.0"
+description = "Autonomous research harness for image_gs.py"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10.0.0",
+    "torch>=2.8.0",
+]
