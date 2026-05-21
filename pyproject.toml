@@ -1,9 +1,10 @@
 [project]
-name = "zentryimg-autoresearch"
+name = "zentryimg"
 version = "0.1.0"
-description = "Autonomous research harness for image_gs.py"
+description = "Image-GS style image reconstruction with 2D Gaussians"
 readme = "README.md"
 requires-python = ">=3.9"
+license = "MIT"
 dependencies = [
     "numpy>=1.24",
     "pillow>=10.0.0",

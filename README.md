@@ -1,52 +1,63 @@
-# Image-GS Autoresearch Setup
+# zentryimg
 
-This workspace is set up so an autonomous coding agent can iterate on [image_gs.py](/Users/ace/projects/zentryimg/image_gs.py) using a fixed compression-vs-fidelity benchmark.
+Image-GS style image reconstruction with 2D Gaussians.
 
-The upstream `karpathy/autoresearch` repository has been cloned into `autoresearch/` for reference, but the active research loop for this project runs from the root of this workspace.
+This repository contains a self-contained Python implementation for fitting an
+image with a compact set of 2D Gaussians, then rendering previews or loading the
+saved Gaussian package later. It is designed to run on Apple Silicon via MPS,
+CUDA, or CPU without a custom rasterizer.
 
-## Files that matter
+## Features
 
-- `image_gs.py` — the only file the research agent should modify.
-- `benchmark_image_gs.py` — fixed evaluation harness. Do not modify during experiments.
-- `program.md` — instructions for the autonomous research loop.
-- `results.tsv` — untracked experiment log written by the agent.
+- Content-adaptive Gaussian initialization.
+- Progressive error-guided Gaussian insertion.
+- Top-k normalized Gaussian splatting.
+- Quantized `.npz` Gaussian packages.
+- WEBP, JPEG, or PNG preview rendering.
+- Fixed benchmark harness for compression-vs-fidelity experiments.
 
-## Objective
+## Setup
 
-The benchmark is tuned for your stated goal:
-
-- Keep `gaussians.npz` small.
-- Preserve full-resolution visual fidelity.
-
-The fixed benchmark evaluates two inputs:
-
-- `monet.jpg`
-- `complex_test.png`
-
-For each case it measures:
-
-- `gaussian_bytes`
-- `fullres_psnr`
-- `fullres_ssim`
-
-It then computes an `objective_score` where lower is better:
-
-`objective_score = gaussian_bytes / (fullres_psnr * fullres_ssim^2)`
-
-This biases toward smaller output files, but punishes quality collapse.
-
-## Quick start
-
-Run a smoke test:
+Requires Python 3.9 or newer.
 
 ```bash
-python3 benchmark_image_gs.py --smoke
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
+
+## Usage
+
+Fit an image and write outputs to `output/`:
+
+```bash
+python image_gs.py --input test_image.png --output_dir output --num_gaussians 1000 --iterations 200
+```
+
+The output directory includes:
+
+- `gaussians.npz`: quantized Gaussian representation.
+- `final.webp`: final render at training resolution.
+- `final_fullres.webp`: final render at original resolution.
+- `comparison_fullres.webp`: side-by-side original and rendered image.
+
+Run a quick benchmark smoke test:
+
+```bash
+python benchmark_image_gs.py --smoke
 ```
 
 Run the full fixed benchmark:
 
 ```bash
-python3 benchmark_image_gs.py
+python benchmark_image_gs.py
 ```
 
-Launch the autonomous loop with your coding agent from this directory and point it at `program.md`.
+## Research Harness
+
+`benchmark_image_gs.py` evaluates compression size and full-resolution fidelity
+for the bundled sample images. `program.md` documents the autonomous research
+loop that produced this version.
+
+Generated outputs, benchmark logs, and experiment result files are ignored by
+git.
